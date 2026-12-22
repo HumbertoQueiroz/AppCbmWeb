@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { TextField } from '../components/fields';
 import { useAuth } from '../contexts/AuthContext';
 import { useFocusOnError } from '../hooks/useFocusOnError';
+import { api } from '../lib/api';
 
 export default function Login() {
   const { isAuthenticated, login, notice } = useAuth();
@@ -14,6 +15,11 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [formRef, focusFirstError] = useFocusOnError();
+  // Primeiro acesso de quem ainda não confirmou o e-mail: a API mandou um código e o login pede para digitá-lo
+  const [verifying, setVerifying] = useState(false);
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [info, setInfo] = useState('');
   // Mensagem vinda de outra tela (ex.: "Senha redefinida")
   const flash = location.state && location.state.notice ? location.state.notice : '';
 
@@ -43,7 +49,55 @@ export default function Login() {
     try {
       await login(email, password.trim());
     } catch (err) {
+      if (err.code === 'EMAIL_NAO_VERIFICADO') {
+        setVerifying(true);
+        setCode('');
+        setCodeError('');
+        setInfo(err.message);
+      } else {
+        setError(err.message || 'Não foi possível entrar.');
+      }
+      setLoading(false);
+    }
+  };
+
+  const confirmCode = async (event) => {
+    event.preventDefault();
+    if (loading) return;
+    if (!/^\d{6}$/.test(code)) {
+      setCodeError('Informe o código de 6 dígitos que chegou por e-mail.');
+      return;
+    }
+    setLoading(true);
+    setCodeError('');
+    setError('');
+    try {
+      await api('/verify-email', { method: 'POST', body: { email: email.trim(), code }, auth: false });
+    } catch (err) {
+      setCodeError(err.message || 'Não foi possível confirmar o código.');
+      setLoading(false);
+      return;
+    }
+    try {
+      await login(email, password.trim());
+    } catch (err) {
+      setVerifying(false);
       setError(err.message || 'Não foi possível entrar.');
+      setLoading(false);
+    }
+  };
+
+  const resendCode = async () => {
+    if (loading) return;
+    setLoading(true);
+    try {
+      const data = await api('/resend-verification', { method: 'POST', body: { email: email.trim() }, auth: false });
+      setInfo(data.message);
+      setCode('');
+      setCodeError('');
+    } catch (err) {
+      setCodeError(err.message || 'Não foi possível reenviar o código.');
+    } finally {
       setLoading(false);
     }
   };
@@ -59,6 +113,42 @@ export default function Login() {
           {notice ? <div className="alert alert-warning" role="status" style={{ marginBottom: 12 }}>{notice}</div> : null}
           {error ? <div className="alert alert-danger" role="alert" style={{ marginBottom: 12 }}>{error}</div> : null}
 
+          {verifying ? (
+            <form onSubmit={confirmCode} noValidate className="stack" style={{ gap: 14 }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>Confirme o seu e-mail</h2>
+              {info ? <div className="alert alert-info" role="status">{info}</div> : null}
+              <TextField
+                label="Código de 6 dígitos"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  setCodeError('');
+                }}
+                error={codeError}
+                autoFocus
+                required
+              />
+              <button type="submit" className="btn btn-primary" disabled={loading}>
+                {loading ? 'Confirmando…' : 'Confirmar e entrar'}
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={resendCode} disabled={loading}>
+                Reenviar código
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setVerifying(false);
+                  setInfo('');
+                }}
+              >
+                Voltar
+              </button>
+            </form>
+          ) : (
           <form ref={formRef} onSubmit={submit} noValidate className="stack" style={{ gap: 14 }}>
             <TextField
               label="E-mail"
@@ -105,6 +195,7 @@ export default function Login() {
               {loading ? 'Entrando…' : 'Entrar'}
             </button>
           </form>
+          )}
           <p style={{ marginTop: 16 }}>
             <Link className="hit" to="/esqueci-a-senha">Esqueci a senha</Link>
           </p>

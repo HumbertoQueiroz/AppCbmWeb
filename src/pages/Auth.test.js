@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { apiCalls, go, listReply, mockApi, occurrence, reply, startSession } from '../testUtils';
+import { apiCalls, fakeToken, go, listReply, mockApi, occurrence, reply, startSession } from '../testUtils';
 
 beforeEach(() => {
   localStorage.clear();
@@ -78,6 +78,41 @@ describe('Entrar: erro por campo', () => {
     await user.type(screen.getByLabelText(/E-mail/), 'h@cbm.mt.gov.br');
     await user.type(screen.getByLabelText(/Senha/), 'errada{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('Usuário ou senha incorretos.');
+  });
+});
+
+describe('Entrar: confirmação de e-mail no primeiro acesso', () => {
+  it('pede o código, confirma e entra com a mesma senha', async () => {
+    const user = userEvent.setup();
+    let attempts = 0;
+    mockApi({
+      'POST /login-admin': () => {
+        attempts += 1;
+        return attempts === 1
+          ? reply(403, { message: 'Confirme o seu e-mail para entrar.', code: 'EMAIL_NAO_VERIFICADO' })
+          : reply(200, { token: fakeToken(), expiresIn: '12h', user: { id: 3, name: 'Henrique Duarte', email: 'h@cbm.mt.gov.br', role: 'ATENDENTE' }, lastAccess: null });
+      },
+      'POST /verify-email': (options) =>
+        JSON.parse(options.body).code === '123456'
+          ? reply(200, { message: 'E-mail confirmado.' })
+          : reply(400, { message: 'Código inválido ou expirado. Peça um novo código.', code: 'CODIGO_INVALIDO' }),
+      'GET /occurrences': listReply([]),
+    });
+    go('/entrar');
+    await user.type(screen.getByLabelText(/E-mail/), 'h@cbm.mt.gov.br');
+    await user.type(screen.getByLabelText(/Senha/), 'Senha@123{Enter}');
+
+    const codeField = await screen.findByLabelText(/Código de 6 dígitos/);
+    expect(screen.getByRole('status')).toHaveTextContent('Confirme o seu e-mail');
+
+    await user.type(codeField, '000000{Enter}');
+    expect(await screen.findByText(/Código inválido ou expirado/)).toBeInTheDocument();
+
+    await user.clear(codeField);
+    await user.type(codeField, '12a3456{Enter}');
+    await waitFor(() => expect(attempts).toBe(2));
+    const verify = apiCalls().filter((call) => call.path === '/verify-email');
+    expect(verify.at(-1).body).toEqual({ email: 'h@cbm.mt.gov.br', code: '123456' });
   });
 });
 
