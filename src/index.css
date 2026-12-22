@@ -235,7 +235,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 .filters > .span-2, .form-grid > .span-2 { grid-column: span 2; }
 .filters > .span-all { grid-column: 1 / -1; }
 /* O campo nunca estica para acompanhar um vizinho mais alto (botões que quebram linha, por exemplo) */
-.field > .input, .field > .pw-wrap { align-self: start; }
+.form-grid > .field > .input, .form-grid > .field > .pw-wrap, .filters > .field > .input { align-self: start; }
+.pw-wrap { width: 100%; }
 @media (max-width: 600px) { .filters > .span-2, .form-grid > .span-2 { grid-column: 1 / -1; } }
 .form-grid > .field > label, .filters > .field > label, .form-grid > .field > .field-label, .filters > .field > .field-label { align-self: end; }
 .field-extra { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
