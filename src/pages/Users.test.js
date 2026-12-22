@@ -35,7 +35,6 @@ async function fillValid(user, field, overrides = {}) {
     cpf: '52998224725',
     phone: '66999112233',
     email: 'carlos@cbm.mt.gov.br',
-    password: 'Senha@1234',
     matricula: '123456',
     position: 'Soldado',
     cep: '78000000',
@@ -46,7 +45,6 @@ async function fillValid(user, field, overrides = {}) {
   await user.type(field(/^CPF/), values.cpf);
   await user.type(field(/^Telefone/), values.phone);
   await user.type(field(/^E-mail/), values.email);
-  await user.type(field(/^Senha inicial/), values.password);
   await user.type(field(/^Matrícula/), values.matricula);
   await user.type(field(/^Cargo ou função/), values.position);
   await user.type(field(/^CEP/), values.cep);
@@ -66,7 +64,8 @@ describe('novo usuário: limites e máscaras iguais aos da API', () => {
     expect(field(/^Bairro/)).toHaveAttribute('maxlength', '80');
     expect(field(/^Cidade/)).toHaveAttribute('maxlength', '80');
     expect(field(/^Estado/)).toHaveAttribute('maxlength', '2');
-    expect(field(/^Senha inicial/)).toHaveAttribute('maxlength');
+    // Sem senha no cadastro: a pessoa cria a dela pelo convite enviado ao e-mail
+    expect(within(document.body).queryByLabelText(/^Senha/)).toBeNull();
   });
 
   it('UF aceita só letras e fica em maiúsculas', async () => {
@@ -127,37 +126,17 @@ describe('novo usuário: erros e foco', () => {
     expect(postCall()).toBeUndefined();
   });
 
-  it('senha com espaço no fim é aparada antes de validar e de enviar', async () => {
+  it('cadastra sem senha e avisa que o convite foi enviado', async () => {
     const user = userEvent.setup();
     setup();
     const { dialog, field } = await openNew(user);
-    await fillValid(user, field, { password: 'Senha@12 ' }); // 8 caracteres + espaço
-    await user.click(within(dialog).getByRole('button', { name: 'Cadastrar' }));
-    await waitFor(() => expect(postCall()).toBeDefined());
-    expect(postCall().body).toMatchObject({ password: 'Senha@12', addressState: 'MT', matricula: '123456' });
-  });
-
-  it('senha de 7 caracteres mais um espaço é recusada (o espaço não conta)', async () => {
-    const user = userEvent.setup();
-    setup();
-    const { dialog, field } = await openNew(user);
-    await fillValid(user, field, { password: 'Senha@1 ' });
-    await user.click(within(dialog).getByRole('button', { name: 'Cadastrar' }));
-    expect(await within(dialog).findByText('A senha deve ter no mínimo 8 caracteres.')).toBeInTheDocument();
-    await waitFor(() => expect(field(/^Senha inicial/)).toHaveFocus());
-    expect(postCall()).toBeUndefined();
-  });
-
-  it('SENHA_FRACA da API aparece no campo da senha, e não só no topo', async () => {
-    const user = userEvent.setup();
-    setup({ 'POST /admin/users': reply(400, { message: 'A senha deve ter um caractere especial.', code: 'SENHA_FRACA' }) });
-    const { dialog, field } = await openNew(user);
+    expect(within(dialog).getByText(/convite para criar a própria senha/)).toBeInTheDocument();
     await fillValid(user, field);
     await user.click(within(dialog).getByRole('button', { name: 'Cadastrar' }));
-    const message = await within(dialog).findByText('A senha deve ter um caractere especial.', { selector: '#novo-pw-ajuda' });
-    expect(message).toHaveAttribute('role', 'alert');
-    expect(field(/^Senha inicial/)).toHaveAttribute('aria-invalid', 'true');
-    await waitFor(() => expect(field(/^Senha inicial/)).toHaveFocus());
+    await waitFor(() => expect(postCall()).toBeDefined());
+    expect(postCall().body).not.toHaveProperty('password');
+    expect(postCall().body).toMatchObject({ addressState: 'MT', matricula: '123456' });
+    expect(await screen.findByText(/Enviamos para carlos@cbm.mt.gov.br o convite/)).toBeInTheDocument();
   });
 
   it('erro de validação da API com o campo vai junto do campo', async () => {
@@ -209,25 +188,14 @@ describe('editar usuário', () => {
     expect(patchCall()).toBeUndefined();
   });
 
-  it('redefinir senha: aparada, validada e com SENHA_FRACA no campo certo', async () => {
+  it('não define senha de ninguém: envia à pessoa o código para ela criar a própria', async () => {
     const user = userEvent.setup();
-    setup({ 'PATCH /admin/users/21': reply(400, { message: 'Essa senha é muito comum. Escolha outra.', code: 'SENHA_FRACA' }) });
-    const { dialog, field } = await openEdit(user);
-
-    // Fraca pelas regras da tela: recusada antes de chamar a API
-    await user.type(field(/^Redefinir senha/), 'senha@1234');
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-    expect(await within(dialog).findByText('A senha deve ter uma letra maiúscula.', { selector: '.error-text' })).toBeInTheDocument();
-    expect(patchCall()).toBeUndefined();
-
-    // Boa pelas regras da tela (com um espaço no fim): a API recusa e a mensagem vai para o campo da senha
-    await user.clear(field(/^Redefinir senha/));
-    await user.type(field(/^Redefinir senha/), 'Senha@1234 ');
-    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
-    expect(await within(dialog).findByText('Essa senha é muito comum. Escolha outra.', { selector: '.error-text' })).toBeInTheDocument();
-    expect(patchCall().body).toEqual({ newPassword: 'Senha@1234' });
-    expect(field(/^Redefinir senha/)).toHaveAttribute('aria-invalid', 'true');
-    await waitFor(() => expect(field(/^Redefinir senha/)).toHaveFocus());
+    setup({ 'POST /admin/users/21/invite': reply(200, { message: 'Enviamos para carlos@cbm.mt.gov.br um código para criar a senha.' }) });
+    const { dialog } = await openEdit(user);
+    expect(within(dialog).queryByLabelText(/senha/i)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: /Enviar código de senha|Reenviar convite/ }));
+    expect(await screen.findByText('Enviamos para carlos@cbm.mt.gov.br um código para criar a senha.')).toBeInTheDocument();
+    expect(apiCalls().some((c) => c.method === 'POST' && c.path === '/admin/users/21/invite')).toBe(true);
   });
 
   it('nome curto leva o foco ao campo do nome', async () => {

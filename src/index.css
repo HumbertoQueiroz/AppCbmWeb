@@ -210,7 +210,7 @@ p { margin: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field > label, .field-label { font-weight: 600; font-size: 0.9375rem; }
 .field .req { color: var(--brand-700); }
-.field .hint { font-size: 0.875rem; color: var(--neutral-600); }
+.field .hint, .group-hint { font-size: 0.875rem; color: var(--neutral-600); }
 .field .error-text { font-size: 0.875rem; color: var(--brand-700); font-weight: 600; }
 .input, select.input, textarea.input {
   width: 100%; min-height: 44px; padding: 8px 12px;
@@ -223,10 +223,27 @@ textarea.input { min-height: 96px; resize: vertical; }
 .field .counter { font-size: 0.875rem; color: var(--neutral-600); align-self: flex-end; }
 .check { display: flex; gap: 10px; align-items: center; min-height: 32px; cursor: pointer; }
 .check input { width: 24px; height: 24px; margin: 0; flex: none; }
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px; align-items: start; }
+/*
+ * Alinhamento dos campos lado a lado: cada item da grade ocupa três faixas (rótulo, campo, dica/erro)
+ * compartilhadas com os vizinhos (subgrid). Assim o campo fica na mesma altura mesmo quando um rótulo
+ * quebra em duas linhas ou só um dos campos tem dica. Sem suporte a subgrid, o campo só empilha.
+ */
+.form-grid > *, .filters > * { grid-row: span 3; }
+.form-grid > .field, .filters > .field { display: grid; grid-template-rows: subgrid; row-gap: 4px; align-content: start; align-items: start; }
+/* Grupo de botões mais largo (vários botões): ocupa duas colunas; no celular, a linha toda */
+.filters > .span-2, .form-grid > .span-2 { grid-column: span 2; }
+.filters > .span-all { grid-column: 1 / -1; }
+/* O campo nunca estica para acompanhar um vizinho mais alto (botões que quebram linha, por exemplo) */
+.field > .input, .field > .pw-wrap { align-self: start; }
+@media (max-width: 600px) { .filters > .span-2, .form-grid > .span-2 { grid-column: 1 / -1; } }
+.form-grid > .field > label, .filters > .field > label, .form-grid > .field > .field-label, .filters > .field > .field-label { align-self: end; }
+.field-extra { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Botões na barra de filtros: rótulo invisível ocupa a faixa do rótulo, e o botão fica na linha dos campos */
+.field-actions .row { gap: 8px; flex-wrap: wrap; }
 .form-grid .span-all { grid-column: 1 / -1; }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 18px; }
-.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: start; }
 .filters-clear { justify-content: flex-end; }
 
 .badge {
@@ -266,6 +283,9 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 }
 /* Texto longo sem espaço (nome, endereço, e-mail colado) quebra dentro da célula em vez de alargar a tabela */
 .table td { padding: 10px 8px; border-bottom: 1px solid var(--neutral-200); vertical-align: top; overflow-wrap: anywhere; }
+/* Botão (36 px) e selo (24 px) centrados na primeira linha de texto da célula (20 px depois de 10 px de margem) */
+.table td.cell-actions { padding-top: 2px; padding-bottom: 2px; }
+.table td .badge { margin-block: -2px; }
 .table tbody tr:hover { background: var(--neutral-50); }
 .table tr.prio-ALTA td:first-child { box-shadow: inset 5px 0 0 var(--brand-600); }
 .table tr.prio-MEDIA td:first-child { box-shadow: inset 5px 0 0 #c98a00; }
@@ -356,6 +376,14 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .pw-wrap { position: relative; }
 .pw-wrap .input { padding-right: 96px; }
 .pw-toggle { position: absolute; right: 4px; top: 4px; }
+/* Regras da senha marcadas enquanto se digita: o estado vai no ícone e no texto escondido, não só na cor */
+.pw-rules { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; font-size: 0.875rem; color: var(--neutral-600); }
+.pw-rules li { display: flex; align-items: baseline; gap: 6px; }
+.pw-rules li.ok { color: var(--success-700); font-weight: 600; }
+.pw-rule-icon { display: inline-block; width: 1em; text-align: center; font-weight: 700; }
+.pw-match { font-size: 0.875rem; font-weight: 600; }
+.pw-match.ok { color: var(--success-700); }
+.pw-match.bad { color: var(--brand-800); }
 
 /* ---------------------------------------------------------------- responsivo */
 @media (max-width: 1100px) {
@@ -373,7 +401,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
   .responsive-table td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 6px 12px; text-align: right; }
   .responsive-table td > * { min-width: 0; }
   .responsive-table td::before { content: attr(data-label); font-weight: 700; color: var(--neutral-600); text-align: left; flex: none; max-width: 45%; }
-  .responsive-table td.cell-actions { justify-content: flex-end; }
+  .responsive-table td.cell-actions { justify-content: flex-end; padding: 6px 12px; }
   .responsive-table td.cell-actions::before { content: none; }
   .responsive-table tr.prio-ALTA { border-left: 6px solid var(--brand-600); }
   .responsive-table tr.prio-MEDIA { border-left: 6px solid #c98a00; }

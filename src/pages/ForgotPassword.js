@@ -1,27 +1,32 @@
 import React, { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { TextField } from '../components/fields';
 import { useAuth } from '../contexts/AuthContext';
 import { useFocusOnError } from '../hooks/useFocusOnError';
 import { api } from '../lib/api';
 import { fieldForError } from '../lib/formErrors';
-import { PASSWORD_HINT, PASSWORD_INPUT_MAX, passwordProblem } from '../lib/format';
+import { PASSWORD_INPUT_MAX, passwordProblem } from '../lib/format';
+import { PasswordField } from '../components/PasswordField';
 
 const RESEND_SECONDS = 60;
 const FIELDS = ['email', 'code', 'password', 'confirm'];
 const ALIASES = { newPassword: 'password' };
 const CODES = { SENHA_FRACA: 'password' };
 
-/** Recuperação de senha em dois passos: pede o código por e-mail e define a nova senha. */
-export default function ForgotPassword() {
+/**
+ * Recuperação de senha em dois passos: pede o código por e-mail e define a nova senha.
+ * `firstAccess`: link do convite (/primeiro-acesso?email=...); começa direto no código e a pessoa cria a senha.
+ */
+export default function ForgotPassword({ firstAccess = false }) {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const [step, setStep] = useState('email'); // email | code
-  const [email, setEmail] = useState('');
+  const [params] = useSearchParams();
+  const invitedEmail = firstAccess ? (params.get('email') || '').trim().slice(0, 254) : '';
+  const [step, setStep] = useState(invitedEmail ? 'code' : 'email'); // email | code
+  const [email, setEmail] = useState(invitedEmail);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [info, setInfo] = useState('');
@@ -30,8 +35,8 @@ export default function ForgotPassword() {
   const [formRef, focusFirstError] = useFocusOnError();
 
   useEffect(() => {
-    document.title = 'Recuperar senha - App193 CBM';
-  }, []);
+    document.title = firstAccess ? 'Criar senha - App193 CBM' : 'Recuperar senha - App193 CBM';
+  }, [firstAccess]);
 
   // Contagem para poder pedir outro código
   useEffect(() => {
@@ -103,7 +108,7 @@ export default function ForgotPassword() {
         body: { email: email.trim(), code, newPassword },
         auth: false,
       });
-      navigate('/entrar', { replace: true, state: { notice: 'Senha redefinida. Entre com a nova senha.' } });
+      navigate('/entrar', { replace: true, state: { notice: firstAccess ? 'Senha criada e e-mail confirmado. Entre com a sua senha.' : 'Senha redefinida. Entre com a nova senha.' } });
     } catch (err) {
       showApiError(err);
     } finally {
@@ -115,9 +120,13 @@ export default function ForgotPassword() {
     <div className="login-page">
       <div className="login-form-side">
         <main className="login-card">
-          <h1>Recuperar senha</h1>
+          <h1>{firstAccess ? 'Crie a sua senha' : 'Recuperar senha'}</h1>
           <p className="page-sub" style={{ marginBottom: 16 }}>
-            {step === 'email' ? 'Enviaremos um código para o seu e-mail.' : 'Digite o código e escolha a nova senha.'}
+            {step === 'email'
+              ? 'Enviaremos um código para o seu e-mail.'
+              : firstAccess
+                ? 'Digite o código do convite que chegou no seu e-mail e escolha a sua senha.'
+                : 'Digite o código e escolha a nova senha.'}
           </p>
 
           {formError ? <div className="alert alert-danger" role="alert" style={{ marginBottom: 12 }}>{formError}</div> : null}
@@ -157,35 +166,22 @@ export default function ForgotPassword() {
                 autoFocus
                 required
               />
-              <div className="field">
-                <label htmlFor="nova-senha">Nova senha <span className="req" aria-hidden="true">*</span></label>
-                <div className="pw-wrap">
-                  <input
-                    id="nova-senha"
-                    className="input"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={password}
-                    maxLength={PASSWORD_INPUT_MAX}
-                    onChange={(ev) => {
-                      setPassword(ev.target.value);
-                      clearError('password');
-                    }}
-                    aria-invalid={errors.password ? 'true' : undefined}
-                    aria-describedby="nova-senha-ajuda"
-                  />
-                  <button type="button" className="btn btn-secondary btn-sm pw-toggle" aria-pressed={showPassword} onClick={() => setShowPassword((v) => !v)}>
-                    {showPassword ? 'Ocultar' : 'Mostrar'}
-                  </button>
-                </div>
-                <span id="nova-senha-ajuda" className={errors.password ? 'error-text' : 'hint'} role={errors.password ? 'alert' : undefined}>
-                  {errors.password || PASSWORD_HINT}
-                </span>
-              </div>
-              <TextField
+              <PasswordField
+                label="Nova senha"
+                required
+                rules
+                maxLength={PASSWORD_INPUT_MAX}
+                value={password}
+                onChange={(ev) => {
+                  setPassword(ev.target.value);
+                  clearError('password');
+                }}
+                error={errors.password}
+              />
+              <PasswordField
                 label="Confirmar nova senha"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
+                required
+                matchWith={password}
                 maxLength={PASSWORD_INPUT_MAX}
                 value={confirm}
                 onChange={(ev) => {
@@ -193,9 +189,8 @@ export default function ForgotPassword() {
                   clearError('confirm');
                 }}
                 error={errors.confirm}
-                required
               />
-              <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Redefinir senha'}</button>
+              <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Salvando…' : firstAccess ? 'Criar senha' : 'Redefinir senha'}</button>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <button type="button" className="btn btn-link" disabled={cooldown > 0 || busy} onClick={() => requestCode()}>
                   {cooldown > 0 ? `Reenviar código em ${cooldown} s` : 'Reenviar código'}

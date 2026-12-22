@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TextField } from '../components/fields';
+import { FieldActions, TextField } from '../components/fields';
 import { usePageTitle } from '../components/Layout';
 import RefreshError from '../components/RefreshError';
 import { ResponsiveTable, TBody, TD, TH, THead, TR } from '../components/table';
@@ -205,15 +205,17 @@ export default function Insights() {
       </div>
 
       <form className="card filters no-print" onSubmit={apply} noValidate style={{ marginBottom: 16 }}>
-        <div className="row" role="group" aria-label="Períodos prontos">
+        <FieldActions className="span-all" label="Períodos prontos" role="group" aria-label="Períodos prontos">
           {PRESETS.map((item) => (
             <button key={item.days} type="button" className="btn btn-secondary btn-sm" onClick={() => preset(item.days)}>{item.label}</button>
           ))}
-        </div>
+        </FieldActions>
         <TextField label="De" type="date" value={draft.from} onChange={(e) => setDraft((r) => ({ ...r, from: e.target.value }))} error={dayProblem(draft.from) || (draft.from && draft.to && draft.from > draft.to ? 'A data final é anterior à inicial.' : null)} />
         <TextField label="Até" type="date" value={draft.to} onChange={(e) => setDraft((r) => ({ ...r, to: e.target.value }))} error={dayProblem(draft.to)} />
         <TextField label="Meta de resposta (min)" type="number" min={1} max={240} inputMode="numeric" value={target} placeholder={d ? String(d.targetMinutes) : '15'} onChange={(e) => setTarget(e.target.value.replace(/\D/g, '').slice(0, 3))} hint="Tempo da abertura até a chegada ao local." />
-        <button type="submit" className="btn btn-primary" disabled={Boolean(invalid)}>Aplicar período</button>
+        <FieldActions>
+          <button type="submit" className="btn btn-primary" disabled={Boolean(invalid)}>Aplicar período</button>
+        </FieldActions>
       </form>
 
       {error ? <RefreshError error={error} onRetry={reload} shown={d ? 'os últimos indicadores carregados' : undefined} /> : null}

@@ -5,6 +5,7 @@ export const OCCURRENCE_TYPES = [
   'Afogamento',
   'Atropelamento',
   'Acidente de Trânsito',
+  'Outros',
 ];
 
 export const VICTIM_CONDITIONS = [
@@ -138,6 +139,27 @@ export function readPhone(raw, previous = '') {
 
 export function formatPhone(value) {
   return value ? maskPhone(value) : '—';
+}
+
+/**
+ * Coordenada enquanto se digita: só números, um sinal de menos no começo e um separador decimal (ponto ou vírgula).
+ * Letras e outros símbolos são descartados (ex.: "-15,5a4" vira "-15,54").
+ */
+export function sanitizeCoordinate(value) {
+  const raw = String(value || '');
+  let negative = false;
+  let seenSeparator = false;
+  let out = '';
+  for (const ch of raw) {
+    // O sinal só vale antes do primeiro número
+    if (ch === '-' && out.length === 0) negative = true;
+    else if (/\d/.test(ch)) out += ch;
+    else if ((ch === '.' || ch === ',') && !seenSeparator && out.length > 0) {
+      out += ch;
+      seenSeparator = true;
+    }
+  }
+  return (negative ? '-' : '') + out;
 }
 
 export function maskCpf(value) {

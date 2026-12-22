@@ -196,7 +196,7 @@ describe('Esqueci a senha', () => {
     await user.type(screen.getByLabelText(/Confirmar nova senha/), 'Senha@1234');
     await user.click(screen.getByRole('button', { name: 'Redefinir senha' }));
     const message = await screen.findByText('Essa senha é muito comum.');
-    expect(message).toHaveAttribute('id', 'nova-senha-ajuda');
+    expect(message).toHaveAttribute('role', 'alert');
     expect(screen.getByLabelText(/^Nova senha/)).toHaveAttribute('aria-invalid', 'true');
     await waitFor(() => expect(screen.getByLabelText(/^Nova senha/)).toHaveFocus());
   });

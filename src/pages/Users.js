@@ -12,8 +12,6 @@ import { useFocusOnError } from '../hooks/useFocusOnError';
 import { api } from '../lib/api';
 import { fieldForError } from '../lib/formErrors';
 import {
-  PASSWORD_HINT,
-  PASSWORD_INPUT_MAX,
   PHONE_TOO_LONG,
   ROLE_LABEL,
   cleanText,
@@ -23,7 +21,6 @@ import {
   maskCpf,
   maskPhone,
   onlyDigits,
-  passwordProblem,
   readPhone,
 } from '../lib/format';
 
@@ -32,14 +29,14 @@ const LIMITS = { userName: 50, position: 60, street: 150, number: 20, district: 
 const MATRICULA_PROBLEM = 'A matrícula deve ter de 3 a 20 dígitos.';
 
 const EMPTY = {
-  userName: '', cpf: '', phone: '', email: '', password: '', matricula: '', position: '', role: 'ATENDENTE',
+  userName: '', cpf: '', phone: '', email: '', matricula: '', position: '', role: 'ATENDENTE',
   addressCEP: '', addressStreet: '', addressNumber: '', addressDistrict: '', addressCity: '', addressState: '',
 };
 const NEW_FIELDS = Object.keys(EMPTY);
-const NEW_CODES = { CPF_DUPLICADO: 'cpf', EMAIL_DUPLICADO: 'email', MATRICULA_DUPLICADA: 'matricula', TELEFONE_DUPLICADO: 'phone', SENHA_FRACA: 'password' };
+const NEW_CODES = { CPF_DUPLICADO: 'cpf', EMAIL_DUPLICADO: 'email', MATRICULA_DUPLICADA: 'matricula', TELEFONE_DUPLICADO: 'phone' };
 
-const EDIT_FIELDS = ['userName', 'phone', 'position', 'matricula', 'role', 'active', 'newPassword'];
-const EDIT_CODES = { MATRICULA_DUPLICADA: 'matricula', TELEFONE_DUPLICADO: 'phone', SENHA_FRACA: 'newPassword' };
+const EDIT_FIELDS = ['userName', 'phone', 'position', 'matricula', 'role', 'active'];
+const EDIT_CODES = { MATRICULA_DUPLICADA: 'matricula', TELEFONE_DUPLICADO: 'phone' };
 
 /** Telefone digitado ou colado: máscara, ou aviso (e valor anterior mantido) se passar de 11 dígitos. */
 function phoneHandler(form, setForm, setErrors, field) {
@@ -59,7 +56,6 @@ function NewUserDialog({ onClose, onSaved }) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [cepStatus, setCepStatus] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [formRef, focusFirstError] = useFocusOnError();
@@ -102,15 +98,13 @@ function NewUserDialog({ onClose, onSaved }) {
     return () => controller.abort();
   }, [form.addressCEP]);
 
-  const validate = (password) => {
+  const validate = () => {
     const e = {};
     if (cleanText(form.userName).length < 8) e.userName = 'O nome completo deve ter no mínimo 8 caracteres.';
     if (!isValidCpf(form.cpf)) e.cpf = 'CPF inválido.';
     const phone = onlyDigits(form.phone);
     if (phone.length < 10 || phone.length > 11) e.phone = 'Informe o telefone com DDD.';
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'E-mail inválido.';
-    const pw = passwordProblem(password);
-    if (pw) e.password = pw;
     const matricula = onlyDigits(form.matricula);
     if (matricula.length < 3 || matricula.length > LIMITS.matricula) e.matricula = MATRICULA_PROBLEM;
     if (!cleanText(form.position)) e.position = 'Informe o cargo ou função.';
@@ -127,9 +121,7 @@ function NewUserDialog({ onClose, onSaved }) {
   const submit = async (event) => {
     event.preventDefault();
     if (busy) return;
-    // A senha é aparada (a API também apara): um espaço no fim não conta como caractere
-    const password = form.password.trim();
-    if (!validate(password)) {
+    if (!validate()) {
       setFormError('Confira os campos destacados.');
       focusFirstError();
       return;
@@ -143,7 +135,6 @@ function NewUserDialog({ onClose, onSaved }) {
           ...form,
           userName: cleanText(form.userName),
           email: form.email.trim(),
-          password,
           position: cleanText(form.position),
           addressStreet: cleanText(form.addressStreet),
           addressNumber: cleanText(form.addressNumber),
@@ -151,7 +142,7 @@ function NewUserDialog({ onClose, onSaved }) {
           addressCity: cleanText(form.addressCity),
         },
       });
-      toast.success('Usuário cadastrado.');
+      toast.success(`Usuário cadastrado. Enviamos para ${form.email.trim()} o convite para criar a senha.`);
       onSaved();
     } catch (err) {
       // A API informa o campo (ou o código do problema): a mensagem vai junto do campo, se ele existe na tela
@@ -182,22 +173,13 @@ function NewUserDialog({ onClose, onSaved }) {
       }
     >
       <form id="user-form" ref={formRef} onSubmit={submit} noValidate className="stack" style={{ gap: 14 }}>
+        <div className="alert alert-info">A pessoa recebe por e-mail um convite para criar a própria senha. Criar a senha também confirma o e-mail.</div>
         {formError ? <div className="alert alert-danger" role="alert">{formError}</div> : null}
         <div className="form-grid">
           <TextField label="Nome completo" required value={form.userName} onChange={set('userName')} error={errors.userName} maxLength={LIMITS.userName} className="span-all" />
           <TextField label="CPF" required inputMode="numeric" autoComplete="off" value={form.cpf} onChange={set('cpf', maskCpf)} error={errors.cpf} />
           <TextField label="Telefone" required inputMode="tel" autoComplete="off" value={form.phone} onChange={setPhone} error={errors.phone} placeholder="(66) 99999-9999" />
           <TextField label="E-mail" required type="email" autoComplete="off" value={form.email} onChange={set('email')} error={errors.email} maxLength={254} />
-          <div className="field">
-            <label htmlFor="novo-pw">Senha inicial <span className="req" aria-hidden="true">*</span></label>
-            <div className="pw-wrap">
-              <input id="novo-pw" className="input" type={showPassword ? 'text' : 'password'} autoComplete="new-password" maxLength={PASSWORD_INPUT_MAX} value={form.password} onChange={set('password')} aria-invalid={errors.password ? 'true' : undefined} aria-describedby="novo-pw-ajuda" />
-              <button type="button" className="btn btn-secondary btn-sm pw-toggle" aria-pressed={showPassword} onClick={() => setShowPassword((v) => !v)}>{showPassword ? 'Ocultar' : 'Mostrar'}</button>
-            </div>
-            <span className={errors.password ? 'error-text' : 'hint'} id="novo-pw-ajuda" role={errors.password ? 'alert' : undefined}>
-              {errors.password || PASSWORD_HINT}
-            </span>
-          </div>
           <TextField label="Matrícula" required inputMode="numeric" autoComplete="off" value={form.matricula} onChange={set('matricula', (v) => onlyDigits(v).slice(0, LIMITS.matricula))} error={errors.matricula} hint="Somente números (de 3 a 20 dígitos)." />
           <TextField label="Cargo ou função" required value={form.position} onChange={set('position')} error={errors.position} maxLength={LIMITS.position} />
           <SelectField label="Perfil" required value={form.role} onChange={set('role')} error={errors.role} hint="Administrador gerencia usuários e viaturas; atendente despacha e atende.">
@@ -225,7 +207,7 @@ function EditUserDialog({ user, onClose, onSaved }) {
   const { user: me } = useAuth();
   const [initial] = useState(() => ({
     userName: user.name, phone: maskPhone(user.phone), position: user.position || '', matricula: user.matricula || '',
-    role: user.role, active: user.active, newPassword: '',
+    role: user.role, active: user.active,
   }));
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
@@ -240,11 +222,24 @@ function EditUserDialog({ user, onClose, onSaved }) {
     setErrors((e) => ({ ...e, [field]: undefined }));
   };
   const setPhone = phoneHandler(form, setForm, setErrors, 'phone');
+  const [inviting, setInviting] = useState(false);
+
+  // O administrador não define a senha de ninguém: envia à pessoa um código para ela criar a própria
+  const sendInvite = async () => {
+    setInviting(true);
+    try {
+      const res = await api(`/admin/users/${user.id}/invite`, { method: 'POST' });
+      toast.success(res.message);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setInviting(false);
+    }
+  };
 
   const submit = async (event) => {
     event.preventDefault();
     if (busy) return;
-    const newPassword = form.newPassword.trim();
     const userName = cleanText(form.userName);
     const position = cleanText(form.position);
     const matricula = onlyDigits(form.matricula);
@@ -254,10 +249,6 @@ function EditUserDialog({ user, onClose, onSaved }) {
     if (phone.length < 10 || phone.length > 11) e.phone = 'Informe o telefone com DDD.';
     if (form.position !== initial.position && !position) e.position = 'Informe o cargo ou função.';
     if (form.matricula !== initial.matricula && (matricula.length < 3 || matricula.length > LIMITS.matricula)) e.matricula = MATRICULA_PROBLEM;
-    if (newPassword) {
-      const pw = passwordProblem(newPassword);
-      if (pw) e.newPassword = pw;
-    }
     setErrors(e);
     if (Object.keys(e).length) {
       setFormError('');
@@ -273,7 +264,6 @@ function EditUserDialog({ user, onClose, onSaved }) {
     if (form.matricula !== initial.matricula) body.matricula = matricula;
     if (form.role !== initial.role) body.role = form.role;
     if (form.active !== initial.active) body.active = form.active;
-    if (newPassword) body.newPassword = newPassword;
     if (Object.keys(body).length === 0) {
       toast.info('Nenhuma alteração para salvar.');
       onClose();
@@ -315,6 +305,19 @@ function EditUserDialog({ user, onClose, onSaved }) {
       <form id="edit-user-form" ref={formRef} onSubmit={submit} noValidate className="stack" style={{ gap: 12 }}>
         {formError ? <div className="alert alert-danger" role="alert">{formError}</div> : null}
         <p className="cell-sub">{user.email} · CPF {user.cpf}</p>
+        <div className="alert alert-info">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span>
+              {user.emailVerifiedAt === null
+                ? 'Ainda não criou a senha. O convite vale por 48 horas.'
+                : 'A senha é pessoal: só a própria pessoa cria ou troca.'}{' '}
+              {user.emailVerifiedAt === null ? 'Se ele expirou ou não chegou, reenvie.' : 'Se ela esqueceu, envie um código para criar outra.'}
+            </span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={sendInvite} disabled={inviting || !user.active}>
+              {inviting ? 'Enviando…' : user.emailVerifiedAt === null ? 'Reenviar convite' : 'Enviar código de senha'}
+            </button>
+          </div>
+        </div>
         <div className="form-grid">
           <TextField label="Nome completo" className="span-all" required value={form.userName} onChange={set('userName')} error={errors.userName} maxLength={LIMITS.userName} />
           <TextField label="Telefone" required inputMode="tel" autoComplete="off" value={form.phone} onChange={setPhone} error={errors.phone} />
@@ -324,7 +327,6 @@ function EditUserDialog({ user, onClose, onSaved }) {
             <option value="ATENDENTE">Atendente</option>
             <option value="ADMIN">Administrador</option>
           </SelectField>
-          <TextField className="span-all" label="Redefinir senha (opcional)" type="password" autoComplete="new-password" maxLength={PASSWORD_INPUT_MAX} value={form.newPassword} onChange={set('newPassword')} error={errors.newPassword} hint={`Deixe em branco para manter a senha atual. ${PASSWORD_HINT}`} />
           <Check className="span-all" label={self ? 'Usuário ativo (você não pode desativar a si mesmo)' : 'Usuário ativo (pode entrar no painel)'} checked={form.active} disabled={self} onChange={set('active')} />
         </div>
       </form>

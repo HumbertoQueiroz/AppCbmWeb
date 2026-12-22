@@ -14,9 +14,12 @@ import {
   STATUS,
   VICTIM_CONDITIONS,
   cleanText,
+  isValidCpf,
+  maskCpf,
   onlyDigits,
   parseCoordinate,
   readPhone,
+  sanitizeCoordinate,
 } from '../lib/format';
 
 const DRAFT_KEY = 'nova-ocorrencia';
@@ -24,6 +27,7 @@ const DRAFT_KEY = 'nova-ocorrencia';
 const EMPTY = {
   callerName: '',
   callerPhone: '',
+  callerCpf: '',
   natOco: '',
   addressLog: '',
   addressNum: '',
@@ -38,7 +42,7 @@ const EMPTY = {
   description: '',
 };
 const FIELDS = Object.keys(EMPTY);
-const CODES = { COORDENADAS_INCOMPLETAS: 'geoLat' };
+const CODES = { COORDENADAS_INCOMPLETAS: 'geoLat', CPF_INVALIDO: 'callerCpf' };
 
 const isDirty = (form) => FIELDS.some((field) => form[field] !== EMPTY[field]);
 
@@ -117,6 +121,8 @@ export default function NewOccurrence() {
     if (cleanText(form.callerName).length < 3) e.callerName = 'Informe o nome de quem ligou.';
     const phone = onlyDigits(form.callerPhone);
     if (phone.length < 10 || phone.length > 11) e.callerPhone = 'Informe o telefone com DDD.';
+    // CPF é opcional: só é conferido quando preenchido
+    if (onlyDigits(form.callerCpf) && !isValidCpf(form.callerCpf)) e.callerCpf = 'CPF inválido. Confira os números ou deixe em branco.';
     if (!form.natOco) e.natOco = 'Escolha o tipo de ocorrência.';
 
     const hasLat = form.geoLat.trim() !== '';
@@ -154,6 +160,7 @@ export default function NewOccurrence() {
         body: {
           callerName: cleanText(form.callerName),
           callerPhone: form.callerPhone,
+          callerCpf: onlyDigits(form.callerCpf) || undefined,
           natOco: form.natOco,
           description: cleanText(form.description) || undefined,
           addressLog: cleanText(form.addressLog) || undefined,
@@ -241,6 +248,16 @@ export default function NewOccurrence() {
           <div className="form-grid">
             <TextField label="Nome" required value={form.callerName} onChange={set('callerName')} error={errors.callerName} maxLength={80} />
             <TextField label="Telefone" required inputMode="tel" autoComplete="off" placeholder="(66) 99999-9999" value={form.callerPhone} onChange={setPhone} error={errors.callerPhone} />
+            <TextField
+              label="CPF (opcional)"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="000.000.000-00"
+              value={form.callerCpf}
+              onChange={(e) => set('callerCpf')({ target: { value: maskCpf(e.target.value) } })}
+              error={errors.callerCpf}
+              hint="Aparece mascarado na ocorrência."
+            />
           </div>
         </fieldset>
 
@@ -251,6 +268,13 @@ export default function NewOccurrence() {
               <option value="">Selecione…</option>
               {OCCURRENCE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </SelectField>
+            {/* O local é obrigatório, mas basta uma das três formas: o asterisco fica no grupo, não em cada campo */}
+            <div className="span-all stack" style={{ gap: 2 }}>
+              <span className="field-label">
+                Local da ocorrência <span className="req" aria-hidden="true">*</span>
+              </span>
+              <span className="group-hint">Preencha pelo menos um: rua ou avenida, ponto de referência ou latitude e longitude.</span>
+            </div>
             <div className="span-all form-grid" style={{ padding: 0 }}>
               <TextField label="Rua ou avenida" value={form.addressLog} onChange={set('addressLog')} error={errors.addressLog} maxLength={200} />
               <TextField label="Número" value={form.addressNum} onChange={set('addressNum')} error={errors.addressNum} maxLength={30} />
@@ -268,7 +292,7 @@ export default function NewOccurrence() {
               placeholder="-15.5457"
               hint="Negativa ao sul da linha do Equador. Ponto ou vírgula."
               value={form.geoLat}
-              onChange={set('geoLat')}
+              onChange={(e) => set('geoLat')({ target: { value: sanitizeCoordinate(e.target.value) } })}
               error={errors.geoLat}
               maxLength={20}
             />
@@ -281,7 +305,7 @@ export default function NewOccurrence() {
               placeholder="-55.1689"
               hint="Negativa a oeste de Greenwich. Ponto ou vírgula."
               value={form.geoLong}
-              onChange={set('geoLong')}
+              onChange={(e) => set('geoLong')({ target: { value: sanitizeCoordinate(e.target.value) } })}
               error={errors.geoLong}
               maxLength={20}
             />
@@ -295,7 +319,7 @@ export default function NewOccurrence() {
             {form.hasVictim ? (
               <>
                 <TextField label="Quantidade" required inputMode="numeric" value={form.victimsQuantity} onChange={(e) => set('victimsQuantity')({ target: { value: e.target.value.replace(/\D/g, '').slice(0, 4) } })} error={errors.victimsQuantity} />
-                <SelectField label="Condição da vítima principal (ou mais grave)" required value={form.conditionVictim} onChange={set('conditionVictim')} error={errors.conditionVictim}>
+                <SelectField label="Condição da vítima mais grave" required value={form.conditionVictim} onChange={set('conditionVictim')} error={errors.conditionVictim}>
                   <option value="">Selecione…</option>
                   {VICTIM_CONDITIONS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </SelectField>

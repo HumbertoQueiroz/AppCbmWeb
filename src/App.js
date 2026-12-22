@@ -76,6 +76,7 @@ const routes = [
     children: [
       { path: '/entrar', element: <Login /> },
       { path: '/esqueci-a-senha', element: <ForgotPassword /> },
+      { path: '/primeiro-acesso', element: <ForgotPassword firstAccess /> },
       {
         element: (
           <RequireAuth>

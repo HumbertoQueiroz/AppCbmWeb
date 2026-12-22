@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, SelectField, TextField } from '../components/fields';
+import { Check, FieldActions, SelectField, TextField } from '../components/fields';
 import { usePageTitle } from '../components/Layout';
 import { ResponsiveTable, TBody, TD, TH, THead, TR } from '../components/table';
 import { useAuth } from '../contexts/AuthContext';
@@ -128,8 +128,10 @@ export default function Reports() {
           <option value="">Todas</option>
           {Object.entries(STATUS).map(([value, info]) => <option key={value} value={value}>{info.label}</option>)}
         </SelectField>
-        <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Gerando…' : 'Gerar relatório'}</button>
-        <button type="button" className="btn btn-secondary" onClick={clearFilters}>Limpar filtros</button>
+        <FieldActions className="span-2">
+          <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Gerando…' : 'Gerar relatório'}</button>
+          <button type="button" className="btn btn-secondary" onClick={clearFilters}>Limpar filtros</button>
+        </FieldActions>
       </form>
 
       {error ? <div className="alert alert-danger" role="alert" style={{ marginBottom: 12 }}><span className="grow">{error}</span> <button type="button" className="btn btn-secondary btn-sm" onClick={generate}>Tentar de novo</button></div> : null}

@@ -6,13 +6,18 @@ function Field({ error, hint, counter, children, className }) {
     <div className={`field ${className || ''}`}>
       {children.label}
       {children.control}
-      {hint && !error ? <span className="hint" id={children.hintId}>{hint}</span> : null}
-      {error ? (
-        <span className="error-text" id={children.errorId} role="alert">
-          {error}
-        </span>
+      {/* Dica, erro e contador numa faixa só: nos formulários em grade, os campos vizinhos ficam alinhados com ou sem dica */}
+      {hint || error || counter ? (
+        <div className="field-extra">
+          {hint && !error ? <span className="hint" id={children.hintId}>{hint}</span> : null}
+          {error ? (
+            <span className="error-text" id={children.errorId} role="alert">
+              {error}
+            </span>
+          ) : null}
+          {counter ? <span className="counter" id={children.counterId}>{counter}</span> : null}
+        </div>
       ) : null}
-      {counter ? <span className="counter" id={children.counterId}>{counter}</span> : null}
     </div>
   );
 }
@@ -81,5 +86,18 @@ export function Check({ label, className, ...props }) {
       <input type="checkbox" {...props} />
       <span>{label}</span>
     </label>
+  );
+}
+
+/**
+ * Botões numa grade de campos (barra de filtros): ficam na linha dos campos, não na dos rótulos.
+ * `label` é opcional; sem ele, a faixa do rótulo fica vazia (e escondida do leitor de tela).
+ */
+export function FieldActions({ label, children, className, ...props }) {
+  return (
+    <div className={`field field-actions ${className || ''}`} {...props}>
+      <span className="field-label" aria-hidden={label ? undefined : 'true'}>{label || '\u00a0'}</span>
+      <div className="row">{children}</div>
+    </div>
   );
 }

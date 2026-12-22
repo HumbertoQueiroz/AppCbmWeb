@@ -44,7 +44,7 @@ describe('placa', () => {
     setup([vehicle()]);
     const dialog = await openNew(user);
     await user.type(label(/^Placa/, within(dialog)), placa);
-    await user.type(label(/^Tipo/, within(dialog)), 'Ambulância');
+    await user.selectOptions(label(/^Tipo/, within(dialog)), 'Ambulância');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(await within(dialog).findByText('Placa inválida (ex.: ABC1D23).')).toBeInTheDocument();
     expect(label(/^Placa/, within(dialog))).toHaveFocus();
@@ -56,7 +56,7 @@ describe('placa', () => {
     setup([vehicle()]);
     const dialog = await openNew(user);
     await user.type(label(/^Placa/, within(dialog)), 'qwe4r56');
-    await user.type(label(/^Tipo/, within(dialog)), 'Ambulância');
+    await user.selectOptions(label(/^Tipo/, within(dialog)), 'Ambulância');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(postCall()).toBeDefined());
     expect(postCall().body).toMatchObject({ placa: 'QWE4R56', type: 'Ambulância' });
@@ -70,7 +70,9 @@ describe('limites dos campos', () => {
     await user.click(await screen.findByRole('button', { name: 'Nova viatura' }));
     const dialog = await screen.findByRole('dialog');
     expect(label(/^Prefixo/, within(dialog))).toHaveAttribute('maxlength', '30');
-    expect(label(/^Tipo/, within(dialog))).toHaveAttribute('maxlength', '60');
+    // Tipo fora da lista: "Outro" abre o campo de texto, com o mesmo limite da API
+    await user.selectOptions(label(/^Tipo/, within(dialog)), 'Outro (digitar)');
+    expect(label(/^Qual tipo/, within(dialog))).toHaveAttribute('maxlength', '60');
     expect(label(/^Modelo/, within(dialog))).toHaveAttribute('maxlength', '60');
     expect(label(/^Observações/, within(dialog))).toHaveAttribute('maxlength', '500');
     expect(within(dialog).getByText('0/500')).toBeInTheDocument();
@@ -84,7 +86,7 @@ describe('limites dos campos', () => {
     await user.click(await screen.findByRole('button', { name: 'Nova viatura' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(label(/^Placa/, within(dialog)), 'ABC1D23');
-    await user.type(label(/^Tipo/, within(dialog)), 'Ambulância');
+    await user.selectOptions(label(/^Tipo/, within(dialog)), 'Ambulância');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(await within(dialog).findByText('O tipo deve ter no máximo 60 caracteres.')).toHaveAttribute('role', 'alert');
     await waitFor(() => expect(label(/^Tipo/, within(dialog))).toHaveFocus());
@@ -96,7 +98,7 @@ describe('limites dos campos', () => {
     await user.click(await screen.findByRole('button', { name: 'Nova viatura' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(label(/^Placa/, within(dialog)), 'ABC1D23');
-    await user.type(label(/^Tipo/, within(dialog)), 'Ambulância');
+    await user.selectOptions(label(/^Tipo/, within(dialog)), 'Ambulância');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     expect(await within(dialog).findByText('Já existe uma viatura com esta placa.')).toBeInTheDocument();
     expect(label(/^Placa/, within(dialog))).toHaveAttribute('aria-invalid', 'true');
