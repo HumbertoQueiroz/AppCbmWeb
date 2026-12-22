@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Testes
+        run: npm test -- --watchAll=false
+        env:
+          CI: true
+
+      # Com CI=true o build trata avisos do ESLint como erro
+      - name: Build
+        run: npm run build
+        env:
+          CI: true
+
+      # O build publicado não pode levar o código-fonte (source maps) nem arquivos .env
+      - name: Conferir o build (sem source maps nem .env)
+        run: |
+          if find build -name '*.map' | grep -q .; then
+            echo "O build contém source maps (*.map)." && exit 1
+          fi
+          if find build -name '.env*' | grep -q .; then
+            echo "O build contém arquivo .env." && exit 1
+          fi

@@ -1,124 +1,111 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, Text, } from 'react-native';
-import Sidebar from './components/Sidebar';
-import Header from './components/Header';
-import Home from './screens/Home';
-import Login from './screens/Login';
-import { useAuth } from './contexts/AuthContext';
-import CadastroOcorrencia from './screens/CadastroOcorrencia';
-import DespachoViatura from './screens/DespachoViatura';  
-import CadastroUsuario from './screens/CadastroUsuario';
-import RelatorioOcorrencia from './screens/RelatorioOcorrencias';
-import CadastroViatura from './screens/CadastroViaturas';
-import DetalheOcorrencia from './screens/DetalheOcorrencia';
+import { Link, Navigate, Outlet, RouterProvider, createBrowserRouter, useLocation } from 'react-router-dom';
+import Layout, { usePageTitle } from './components/Layout';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ToastProvider } from './contexts/ToastContext';
+import Account from './pages/Account';
+import Audit from './pages/Audit';
+import ForgotPassword from './pages/ForgotPassword';
+import Insights from './pages/Insights';
+import Login from './pages/Login';
+import NewOccurrence from './pages/NewOccurrence';
+import OccurrenceDetail from './pages/OccurrenceDetail';
+import OccurrenceList from './pages/OccurrenceList';
+import Reports from './pages/Reports';
+import Users from './pages/Users';
+import Vehicles from './pages/Vehicles';
 
-const App = () => {
-  const [currentScreen, setCurrentScreen] = useState('Home');
-  const [isSidebarVisible, setIsSidebarVisible] = useState(true);
-  const [selectedOccurrence, setSelectedOccurrence] = useState(null);
+function RequireAuth({ children }) {
   const { isAuthenticated } = useAuth();
-
+  const location = useLocation();
   if (!isAuthenticated) {
-    return <Login />;
+    return <Navigate to="/entrar" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
+  return children;
+}
 
-   const toggleSidebar = () => {
-    setIsSidebarVisible(!isSidebarVisible);
-  };
-
-  const renderScreen = () => {
-  switch (currentScreen) {
-    case 'Home':
-      return <Home onOpen={(item) => { setSelectedOccurrence(item); setCurrentScreen('DetalheOcorrencia'); }} />;
-    case 'Cadastro':
-      return <CadastroOcorrencia />;
-    case 'Despacho':
-      return <DespachoViatura />;
-    case 'CadastroUsuario':
-      return <CadastroUsuario />;
-    case 'RelatorioOcorrencia':
-      return <RelatorioOcorrencia />;
-    case 'CadastroViatura':
-      return <CadastroViatura onSuccess={() => { setCurrentScreen('Home'); }} onCancel={() => { setCurrentScreen('Home'); }} />;
-    case 'DetalheOcorrencia':
-      return <DetalheOcorrencia item={selectedOccurrence} onBack={() => setCurrentScreen('Home')} />;
-    default:
-      return <Home />;
-  }
-};
-
-  // additional case handled by renderScreen switch
-  // DetalheOcorrencia will be rendered via switch
-
-const getScreenTitle = () => {
-  switch (currentScreen) {
-    case 'Home':
-      return 'Inicio-CBM';
-    case 'Cadastro':
-      return 'Cadastro Ocorrência-CBM';
-    case 'Despacho':
-      return 'Despacho-CBM';
-    case 'CadastroUsuario':
-      return 'Cadastro de Usuário-CBM';
-    case 'CadastroViatura':
-      return 'Cadastro de Viaturas-CBM';
-    case 'RelatorioOcorrencia':
-      return 'Relatório de Ocorrências-CBM';
-    default:
-      return '';
-  }
-};
-
+function Restricted() {
+  usePageTitle('Acesso restrito');
   return (
-    <View style={styles.container}>
-      {/* EXIBE A SIDEBAR SÓ SE O ESTADO FOR TRUE */}
-      {isSidebarVisible && <Sidebar onSelectScreen={setCurrentScreen} />}
-
-      <View style={styles.mainContent}>
-        {/* PASSA A FUNÇÃO PARA O BOTÃO DO HEADER */}
-        <Header title={getScreenTitle()} onMenuPress={toggleSidebar} />
-        <View style={styles.screenContainer}>
-          {renderScreen()}
-        </View>
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Desenvolvido por TADS - IFMT</Text>
-        </View>
-      </View>
-    </View>
+    <>
+      <div className="page-head"><div className="grow"><h1>Acesso restrito</h1></div></div>
+      <div className="alert alert-danger" role="alert">
+        Esta área é restrita a administradores. <Link to="/ocorrencias">Voltar às ocorrências</Link>
+      </div>
+    </>
   );
+}
+
+function RequireAdmin({ children }) {
+  const { isAdmin } = useAuth();
+  return isAdmin ? children : <Restricted />;
+}
+
+function NotFound() {
+  usePageTitle('Página não encontrada');
+  return (
+    <div className="card empty">
+      <h1 className="empty-title">Página não encontrada</h1>
+      <Link className="hit" to="/ocorrencias">Ir para as ocorrências</Link>
+    </div>
+  );
+}
+
+/** Sessão e avisos para todas as rotas (o roteador de dados exige os provedores dentro das rotas). */
+function Root() {
+  return (
+    <AuthProvider>
+      <ToastProvider>
+        <Outlet />
+      </ToastProvider>
+    </AuthProvider>
+  );
+}
+
+const FUTURE = {
+  v7_relativeSplatPath: true,
+  v7_fetcherPersist: true,
+  v7_normalizeFormMethod: true,
+  v7_partialHydration: true,
+  v7_skipActionErrorRevalidation: true,
 };
 
+const routes = [
+  {
+    element: <Root />,
+    children: [
+      { path: '/entrar', element: <Login /> },
+      { path: '/esqueci-a-senha', element: <ForgotPassword /> },
+      {
+        element: (
+          <RequireAuth>
+            <Layout />
+          </RequireAuth>
+        ),
+        children: [
+          { path: '/', element: <Navigate to="/ocorrencias" replace /> },
+          { path: '/ocorrencias', element: <OccurrenceList /> },
+          { path: '/ocorrencias/:id', element: <OccurrenceDetail /> },
+          { path: '/nova-ocorrencia', element: <NewOccurrence /> },
+          { path: '/viaturas', element: <Vehicles /> },
+          { path: '/indicadores', element: <Insights /> },
+          { path: '/relatorios', element: <Reports /> },
+          { path: '/usuarios', element: <RequireAdmin><Users /></RequireAdmin> },
+          { path: '/auditoria', element: <RequireAdmin><Audit /></RequireAdmin> },
+          { path: '/conta', element: <Account /> },
+          { path: '*', element: <NotFound /> },
+        ],
+      },
+    ],
+  },
+];
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    flexDirection: 'row',
-    height: '100vh',
-  },
-  mainContent: {
-    flex: 1,
-    backgroundColor: '#eee',
-    position: 'relative',
-  },
-  screenContainer: {
-    flex: 1,
-    padding: 20,
-    paddingBottom: 50,
-  },
-  footer: {
-    position: 'absolute',
-    bottom: 0,
-    width: '100%',
-    padding: 10,
-    backgroundColor: '#fff',
-    borderTopWidth: 1,
-    borderTopColor: '#ccc',
-    alignItems: 'center',
-  },
-  footerText: {
-    fontSize: 12,
-    color: '#888',
-  },
-});
-
-export default App;
+/**
+ * Roteador de dados (e não <BrowserRouter>) porque só ele permite bloquear a saída de uma
+ * tela com alterações não salvas (useBlocker), como a "Nova ocorrência". É criado ao montar,
+ * para ler o endereço atual da janela.
+ */
+export default function App() {
+  const [router] = useState(() => createBrowserRouter(routes, { future: FUTURE }));
+  return <RouterProvider router={router} future={{ v7_startTransition: true }} />;
+}
