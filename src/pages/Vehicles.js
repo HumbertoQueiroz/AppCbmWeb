@@ -17,6 +17,7 @@ const EMPTY = { placa: '', prefix: '', type: '', model: '', description: '', sta
 const FIELDS = Object.keys(EMPTY);
 const CODES = { PLACA_DUPLICADA: 'placa', PREFIXO_DUPLICADO: 'prefix' };
 const TYPES = ['Auto Bomba Tanque', 'Auto Salvamento', 'Ambulância', 'Auto Pronto Socorro', 'Caminhão Pipa', 'Viatura de Comando'];
+const OTHER = '__outro__';
 
 function VehicleForm({ vehicle, onClose, onSaved }) {
   const toast = useToast();
@@ -34,6 +35,8 @@ function VehicleForm({ vehicle, onClose, onSaved }) {
       : EMPTY,
   );
   const [form, setForm] = useState(initial);
+  // Tipo fora da lista: a opção "Outro" abre um campo para digitar
+  const [otherType, setOtherType] = useState(Boolean(initial.type) && !TYPES.includes(initial.type));
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -112,8 +115,25 @@ function VehicleForm({ vehicle, onClose, onSaved }) {
         <div className="form-grid">
           <TextField label="Placa" required autoCapitalize="characters" autoComplete="off" spellCheck={false} value={form.placa} onChange={set('placa', normalizePlate)} error={errors.placa} placeholder="ABC1D23" />
           <TextField label="Prefixo" value={form.prefix} onChange={set('prefix')} error={errors.prefix} maxLength={30} placeholder="ABT-01" hint="Identificação usada pela guarnição" />
-          <TextField label="Tipo" required list="tipos-viatura" value={form.type} onChange={set('type')} error={errors.type} maxLength={60} placeholder="Ex.: Ambulância" />
-          <datalist id="tipos-viatura">{TYPES.map((t) => <option key={t} value={t} />)}</datalist>
+          <SelectField
+            label="Tipo"
+            required
+            value={otherType ? OTHER : form.type}
+            onChange={(e) => {
+              const value = e.target.value;
+              setOtherType(value === OTHER);
+              setForm((f) => ({ ...f, type: value === OTHER ? '' : value }));
+              setErrors((er) => ({ ...er, type: undefined }));
+            }}
+            error={otherType ? undefined : errors.type}
+          >
+            <option value="">Selecione…</option>
+            {TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            <option value={OTHER}>Outro (digitar)</option>
+          </SelectField>
+          {otherType ? (
+            <TextField label="Qual tipo?" required autoFocus value={form.type} onChange={set('type')} error={errors.type} maxLength={60} placeholder="Ex.: Auto Tanque Florestal" />
+          ) : null}
           <TextField label="Modelo" value={form.model} onChange={set('model')} error={errors.model} maxLength={60} />
           {editing ? (
             <SelectField

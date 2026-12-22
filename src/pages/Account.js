@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { TextField } from '../components/fields';
 import { usePageTitle } from '../components/Layout';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { useFocusOnError } from '../hooks/useFocusOnError';
 import { api } from '../lib/api';
 import { fieldForError } from '../lib/formErrors';
-import { PASSWORD_HINT, PASSWORD_INPUT_MAX, ROLE_LABEL, passwordProblem } from '../lib/format';
+import { PASSWORD_INPUT_MAX, ROLE_LABEL, passwordProblem } from '../lib/format';
+import { PasswordField } from '../components/PasswordField';
 
 const FIELDS = ['currentPassword', 'newPassword', 'confirm'];
 const CODES = { SENHA_ATUAL_INCORRETA: 'currentPassword', SENHA_FRACA: 'newPassword' };
@@ -79,9 +79,9 @@ export default function Account() {
         <form ref={formRef} className="card stack" onSubmit={submit} noValidate aria-labelledby="h-senha">
           <h2 id="h-senha">Trocar senha</h2>
           {formError ? <div className="alert alert-danger" role="alert">{formError}</div> : null}
-          <TextField label="Senha atual" type="password" autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} error={errors.currentPassword} maxLength={PASSWORD_INPUT_MAX} required />
-          <TextField label="Nova senha" type="password" autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} error={errors.newPassword} hint={PASSWORD_HINT} maxLength={PASSWORD_INPUT_MAX} required />
-          <TextField label="Confirmar nova senha" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} error={errors.confirm} maxLength={PASSWORD_INPUT_MAX} required />
+          <PasswordField label="Senha atual" autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} error={errors.currentPassword} maxLength={PASSWORD_INPUT_MAX} required />
+          <PasswordField label="Nova senha" rules value={form.newPassword} onChange={set('newPassword')} error={errors.newPassword} maxLength={PASSWORD_INPUT_MAX} required />
+          <PasswordField label="Confirmar nova senha" matchWith={form.newPassword} value={form.confirm} onChange={set('confirm')} error={errors.confirm} maxLength={PASSWORD_INPUT_MAX} required />
           <div className="form-actions"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Salvando…' : 'Trocar senha'}</button></div>
         </form>
       </div>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { PriorityBadge, StatusBadge } from '../components/badges';
-import { SelectField, TextField } from '../components/fields';
+import { FieldActions, SelectField, TextField } from '../components/fields';
 import { usePageTitle } from '../components/Layout';
 import RefreshError from '../components/RefreshError';
 import { ResponsiveTable, TBody, TD, TH, THead, TR } from '../components/table';
@@ -183,9 +183,9 @@ export default function OccurrenceList() {
           />
         </div>
         {hasFilters ? (
-          <div className="field filters-clear">
+          <FieldActions>
             <button type="button" className="btn btn-secondary" onClick={clearFilters}>Limpar filtros</button>
-          </div>
+          </FieldActions>
         ) : null}
       </form>
 

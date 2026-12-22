@@ -195,7 +195,21 @@ describe('campos: telefone, coordenadas e limites', () => {
     });
   });
 
-  it.each(['1e1', '0x10', '1,2,3', 'abc'])('coordenada "%s" é recusada, sem chamar a API', async (value) => {
+  it.each([
+    ['abc-15x,5y4', '-15,54'],
+    ['1e1', '11'],
+    ['sd-15,5x4', '-15,54'],
+    ['1,2,3', '1,23'],
+    ['--15..5', '-15.5'],
+  ])('coordenada aceita só números, um sinal e um separador: "%s" vira "%s"', async (typed, shown) => {
+    const user = userEvent.setup();
+    go('/nova-ocorrencia');
+    await screen.findByRole('heading', { level: 1, name: 'Nova ocorrência' });
+    await user.type(label('Latitude (opcional)'), typed);
+    expect(label('Latitude (opcional)')).toHaveValue(shown);
+  });
+
+  it.each(['200', '-91,5'])('coordenada "%s" fora do intervalo é recusada, sem chamar a API', async (value) => {
     const user = userEvent.setup();
     go('/nova-ocorrencia');
     await screen.findByRole('heading', { level: 1, name: 'Nova ocorrência' });
