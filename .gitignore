@@ -21,3 +21,9 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Expo (resto de uma configuracao antiga)
+.expo/
+
+# variaveis de ambiente locais
+.env
