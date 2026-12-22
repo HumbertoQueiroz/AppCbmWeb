@@ -27,3 +27,4 @@ yarn-error.log*
 
 # variaveis de ambiente locais
 .env
+.vercel

@@ -438,6 +438,9 @@ export default function Users() {
                     {u.anonymizedAt
                       ? <span className="badge">Anonimizado</span>
                       : <span className={`badge ${u.active ? 'badge-success' : ''}`}>{u.active ? 'Ativo' : 'Inativo'}</span>}
+                    {!u.anonymizedAt && u.emailVerifiedAt === null ? (
+                      <span className="badge badge-warning" style={{ marginLeft: 6 }} title="Recebe o código no primeiro acesso">E-mail não confirmado</span>
+                    ) : null}
                   </TD>
                   {internal ? (
                     <TD className="cell-actions">
